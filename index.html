@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- /site-head -->
 <title>I Made It</title>
+<meta name="claude:search" content="An interactive portfolio shaped like a paper book that opens, turns its pages with a curl, and closes again. Its spreads cover a motion-capture short film, an LED garden, a creative coding reel, dance results and a résumé. Bookmarks on the edge jump between sections.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="description" content="Portfolio of Zizi Shao (Zixuan Shao): product design, creative technology, motion capture.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -73,10 +74,10 @@ button { font: inherit; color: inherit; }
   padding-left: 24px;
   opacity: 0;
   transform: translateX(-12px);
-  transition: opacity .6s .5s, transform .6s .5s;
+  transition: opacity .3s, transform .3s;
   pointer-events: none;
 }
-.is-open .sidebar { opacity: 1; transform: none; pointer-events: auto; }
+.is-open .sidebar { opacity: 1; transform: none; pointer-events: auto; transition: opacity .6s .5s, transform .6s .5s; }
 .id { display: grid; gap: 6px; }
 .avatar {
   width: 92px; height: 92px;
@@ -109,6 +110,39 @@ button { font: inherit; color: inherit; }
 .sidebar-foot { display: grid; gap: 10px; font-family: var(--font-sans); font-size: 12px; color: var(--ink-faint); }
 .sidebar-foot a { color: var(--ink-soft); text-decoration: none; font-size: 13px; }
 .sidebar-foot a:hover { color: var(--ink); }
+/* contents: a button for every spread of the book */
+.toc { margin-top: 30px; }
+.toc-head {
+  margin: 0 0 8px;
+  font-family: var(--font-sans); font-size: 11px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase;
+  color: var(--ink-faint);
+}
+.toc ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.toc button {
+  position: relative;
+  width: 100%; padding: 4px 0;
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+  background: none; border: 0; text-align: left; cursor: pointer;
+  font-size: 16px; color: var(--ink-soft);
+}
+.toc button i { font-style: normal; font-family: var(--font-sans); font-size: 11px; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+.toc button:hover, .toc button[aria-current="true"] { color: var(--ink); }
+.toc button[aria-current="true"] i { color: var(--cover-spine); }
+.toc button[aria-current="true"]::before {
+  content: ''; position: absolute; left: -14px; top: 50%;
+  width: 6px; height: 6px; margin-top: -3px; border-radius: 50%;
+  background: var(--cover-spine);
+}
+.toc button:focus-visible { outline: 2px solid var(--cover-spine); outline-offset: 2px; border-radius: 2px; }
+/* short windows: tighten the column so the contents and the email both fit */
+@media (min-width: 861px) and (max-height: 760px) {
+  .sidebar { padding-block: 32px 24px; }
+  .avatar { width: 72px; height: 72px; margin-bottom: 6px; }
+  .dl { margin-top: 14px; }
+  .toc { margin-top: 20px; }
+  .toc ol { gap: 0; }
+  .toc button { padding-block: 2px; }
+}
 
 /* ---------- the book ---------- */
 .stage {
@@ -119,6 +153,8 @@ button { font: inherit; color: inherit; }
   align-items: center;
   justify-content: center;
   gap: 18px;
+  /* a big window gets a bigger book: the script sets this (1 to 1.2) so book, tabs and arrows grow as one */
+  scale: var(--book-zoom, 1);
 }
 .book {
   position: relative;
@@ -126,7 +162,7 @@ button { font: inherit; color: inherit; }
   height: var(--page-h);
   perspective: 2200px;
   /* closed: shift so the cover (right half) sits in the middle of the window, ignoring the name column */
-  transform: translateX(calc(var(--page-w) * -0.5 - 110px));
+  transform: translateX(calc(var(--page-w) * -0.5 - 110px / var(--book-zoom, 1)));
   transition: transform .9s var(--ease);
 }
 .is-open .book { transform: none; }
@@ -141,9 +177,12 @@ button { font: inherit; color: inherit; }
   border-radius: 3px;
   box-shadow: 0 30px 60px -28px rgba(40, 80, 120, .45), 0 2px 0 var(--cover-spine);
   opacity: 0;
-  transition: opacity .4s .35s;
+  /* closing: the pages stay put until the cover has swung shut over them */
+  transition: opacity 0s 1.1s;
 }
-.is-open .spread { opacity: 1; }
+.is-open .spread { opacity: 1; transition: opacity .4s .35s; }
+/* closing: the left page turns over with the cover, so only the right half stays behind */
+.closing .spread { clip-path: inset(-80px -80px -80px 50%); }
 .page {
   position: relative;
   background: var(--paper);
@@ -170,7 +209,8 @@ button { font: inherit; color: inherit; }
   left: 50%; width: 50%;
   transform-origin: left center;
   transform-style: preserve-3d;
-  transition: transform 1.1s var(--ease), visibility 0s 1.1s;
+  /* closing: show the cover right away so it can swing shut */
+  transition: transform 1.1s var(--ease), visibility 0s;
   z-index: 5;
   border: 0; padding: 0;
   background: none;
@@ -243,10 +283,18 @@ button { font: inherit; color: inherit; }
 .arrows {
   width: calc(var(--page-w) * 2);
   display: flex; justify-content: space-between;
-  opacity: 0; transition: opacity .4s .6s;
+  align-items: center;
+  opacity: 0; transition: opacity .2s;
   pointer-events: none;
 }
-.is-open .arrows { opacity: 1; pointer-events: auto; }
+.is-open .arrows { opacity: 1; pointer-events: auto; transition: opacity .4s .6s; }
+.close-book {
+  background: none; border: 0; cursor: pointer;
+  padding: 6px 4px;
+  color: var(--ink-faint);
+  font-family: var(--font-sans); font-size: 11px; letter-spacing: .18em; text-transform: uppercase;
+}
+.close-book:hover { color: var(--ink-soft); }
 .arrow {
   background: none; border: 0; cursor: pointer;
   padding: 6px 4px;
@@ -266,6 +314,18 @@ button { font: inherit; color: inherit; }
   55% { opacity: 0; transform: translateX(calc(var(--turn-dir, -10px) * -1)); }
   100% { opacity: 1; transform: none; }
 }
+
+/* page curl (wide screens): the page folds along a crease that follows its corner */
+.curl { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.curl-part { position: absolute; overflow: hidden; }
+.curl-back { transform-origin: 0 0; will-change: transform, clip-path; }
+.curl-lift { position: absolute; inset: 0; }
+.curl-strip { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.curl-cast { background: linear-gradient(to right, rgba(22, 38, 59, .26), rgba(22, 38, 59, 0)); }
+.curl-crease { background: linear-gradient(to right, rgba(22, 38, 59, .2), rgba(22, 38, 59, .05) 45%, rgba(22, 38, 59, 0)); }
+.book.curl-edge { cursor: grab; }
+.book.curl-drag, .book.curl-drag * { cursor: grabbing; }
+@media (min-width: 861px) { .book { touch-action: pan-y pinch-zoom; } }
 
 /* ---------- page content ---------- */
 .sheet { display: none; }
@@ -375,55 +435,35 @@ button { font: inherit; color: inherit; }
 .pipeline .mine { color: var(--ink); }
 .stack { display: grid; gap: 12px; }
 
-/* garden: the lights-off interaction from "Let You Be You" */
-.garden {
-  position: relative;
-  border-radius: 4px;
-  aspect-ratio: 4 / 3.4;
-  max-width: 100%;
-  background: #EAF4FB;
-  overflow: hidden;
-  transition: background .8s;
-}
-.garden.dark { background: #0F1A2A; }
-.garden .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 26%; background: #9CC98B; transition: background .8s; }
-.garden.dark .ground { background: #2B4031; }
-.garden .fence { position: absolute; left: 4%; right: 4%; bottom: 20%; height: 15%; display: flex; justify-content: space-between; }
-.garden .fence i { width: 4%; background: #F4ECDD; border-radius: 3px 3px 0 0; transition: background .8s; }
-.garden.dark .fence i { background: #5C5A55; }
-.garden .fence::after { content: ""; position: absolute; left: 0; right: 0; top: 35%; height: 10%; background: inherit; }
-.flower { position: absolute; bottom: 22%; width: 2px; background: #6E9B5E; transition: background .8s; }
-.garden.dark .flower { background: #304A33; }
-.flower::before {
-  content: ""; position: absolute; left: 50%; top: -9px;
-  width: 20px; height: 20px; margin-left: -10px; border-radius: 50%;
-  background: var(--petal);
-  transition: background .8s, box-shadow .8s;
-}
-.flower::after {
-  content: ""; position: absolute; left: 50%; top: -3px;
-  width: 8px; height: 8px; margin-left: -4px; border-radius: 50%;
-  background: rgba(255,255,255,.5);
-  transition: background .5s, box-shadow .5s;
-}
-.garden.dark .flower::before { background: rgba(255,255,255,.08); }
-.garden.dark .flower::after { background: var(--led); box-shadow: 0 0 10px 4px var(--led), 0 0 28px 8px var(--led); }
-.garden-switch {
-  position: absolute; right: 10px; top: 10px;
-  font-family: var(--font-sans); font-size: 11.5px; font-weight: 700;
-  border: 0; border-radius: 99px; padding: 7px 12px; cursor: pointer;
-  background: var(--ink); color: var(--paper);
-}
-.garden.dark .garden-switch { background: var(--paper); color: var(--ink); }
-.garden .sensor {
-  position: absolute; left: 10px; top: 12px;
+/* garden: "Let You Be You" in a lit room and in the dark */
+.garden-pair { margin: 0; display: grid; gap: 8px; }
+.garden-shot { position: relative; margin: 0; border-radius: 4px; overflow: hidden; aspect-ratio: 1100 / 560; background: #0F1A2A; }
+.garden-shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.garden-shot .sensor {
+  position: absolute; left: 10px; top: 10px;
   font-family: var(--font-sans); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase;
   color: var(--ink-soft); font-variant-numeric: tabular-nums;
+  background: rgba(252, 253, 254, .85); padding: 4px 9px; border-radius: 99px;
 }
-.garden.dark .sensor { color: #9DB3CC; }
+.garden-shot.dark .sensor { color: #C9D8EA; background: rgba(15, 26, 42, .72); }
 
-/* creative coding sketch */
-.sketch { width: 100%; max-width: 100%; aspect-ratio: 1 / 1; border-radius: 4px; background: #EEF5FB; display: block; touch-action: none; }
+/* creative coding reel: Google Drive's player, over a link card for wherever the player can't load */
+.page.mid { justify-content: center; }
+.reel { position: relative; margin: 0; aspect-ratio: 16 / 9; border-radius: 4px; overflow: hidden; background: #0F1A2A; }
+/* Drive's player is never shorter than 300px: in a smaller frame the video slides down and loses its
+   controls. So the frame is laid out at a size the player fits, then scaled down to the box (see the script). */
+.reel iframe {
+  position: absolute; left: 0; top: 0; border: 0;
+  width: var(--reel-w, 100%); height: var(--reel-h, 100%);
+  transform: scale(var(--reel-k, 1)); transform-origin: 0 0;
+}
+.reel-link {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  color: #C9D8EA; text-decoration: none;
+  font-family: var(--font-sans); font-size: 12px; font-weight: 600; letter-spacing: .04em;
+}
+.reel-link:hover { color: #FCFDFE; }
 
 /* dance */
 .big-claim {
@@ -433,11 +473,11 @@ button { font: inherit; color: inherit; }
 }
 .awards { list-style: none; margin: 0; padding: 0; display: grid; }
 .awards li {
-  display: grid; grid-template-columns: 3.2em 1fr; gap: 12px;
+  display: grid; grid-template-columns: 4.6em 1fr; gap: 12px;
   padding: 9px 0; border-bottom: 1px solid var(--rule);
   font-size: 15.5px; line-height: 1.35;
 }
-.awards time { font-family: var(--font-sans); font-size: 12px; font-weight: 700; color: var(--ink-soft); padding-top: 3px; font-variant-numeric: tabular-nums; }
+.awards time { font-family: var(--font-sans); font-size: 12px; font-weight: 700; color: var(--ink-soft); padding-top: 3px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .awards .where { display: block; color: var(--ink-soft); font-size: 14px; }
 
 /* contact / cv */
@@ -462,8 +502,8 @@ button { font: inherit; color: inherit; }
   .id h1 { font-size: 19px; }
   .roles { margin: 0; font-size: 14px; }
   .dl { margin: 0; }
-  .sidebar-foot { display: none; }
-  .stage { height: auto; }
+  .sidebar-foot, .toc { display: none; }
+  .stage { height: auto; scale: none; }
   .book {
     width: 100%;
     max-width: 460px;
@@ -480,6 +520,8 @@ button { font: inherit; color: inherit; }
   .left .folio { left: 22px; } .right .folio { right: 22px; }
   .cover { left: 0; width: 100%; min-height: 560px; }
   .is-open .cover { display: none; }
+  .spread { transition: opacity .2s; }
+  .closing .spread { clip-path: none; }
   .tabs { top: auto; bottom: 100%; left: 12px; display: flex; gap: 8px; }
   .tab { width: auto; min-height: 0; padding: 6px 14px 10px; border-radius: 3px 3px 0 0; transform: translateY(6px); }
   .tab:hover, .tab[aria-current="true"] { transform: none; width: auto; }
@@ -510,6 +552,18 @@ button { font: inherit; color: inherit; }
       <a class="dl" href="Zixuan_Shao_Resume.pdf" download>Download Resume
         <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1v7M3 5.5 6 8.5l3-3M1.5 11h9" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>
       </a>
+      <nav class="toc" aria-label="Contents">
+        <p class="toc-head">Contents</p>
+        <ol>
+          <li><button type="button" data-go="about">About <i>00</i></button></li>
+          <li><button type="button" data-go="work">Broken Promises <i>02</i></button></li>
+          <li><button type="button" data-go="work-process">Broken Promises: Process <i>04</i></button></li>
+          <li><button type="button" data-go="garden">Let You Be You <i>06</i></button></li>
+          <li><button type="button" data-go="code">Creative Coding Reel <i>08</i></button></li>
+          <li><button type="button" data-go="dance">Interests <i>10</i></button></li>
+          <li><button type="button" data-go="contact">Résumé &amp; contact <i>12</i></button></li>
+        </ol>
+      </nav>
     </div>
     <div class="sidebar-foot">
       <a href="mailto:zs2938@nyu.edu">zs2938@nyu.edu</a>
@@ -555,7 +609,7 @@ button { font: inherit; color: inherit; }
               <div><dt>Focus</dt><dd>UX research, interaction design, prototyping</dd></div>
               <div><dt>Education</dt><dd>B.S. Integrated Design &amp; Media, NYU Tandon, May 2028</dd></div>
               <div><dt>Previously</dt><dd>Art + Technology, Pratt Institute</dd></div>
-              <div><dt>Experience</dt><dd>Junior UX Designer Intern, Xtraspots</dd></div>
+              <div><dt>Experience</dt><dd>UX Design Intern, Xtraspots</dd></div>
               <div><dt>Toolkit</dt><dd>Figma, Unreal Engine, p5.js, Arduino, Adobe CC</dd></div>
               <div><dt>Languages</dt><dd>English, Mandarin Chinese</dd></div>            </dl>
             <span class="folio">p. 00</span>
@@ -628,30 +682,29 @@ button { font: inherit; color: inherit; }
             <p class="eyebrow">Art and Technology · Pratt · Fall 2025</p>
             <h2><span class="num">02</span> Let You Be You</h2>
             <p class="lede">An interactive LED miniature garden that only shines when the room goes dark.</p>
-            <p>In daylight the fake grass and flowers sit neatly in place and every LED stays off: a polished surface with no life in it. When a photoresistor senses the dark, LEDs of different colors light up inside the flowers. Each one stands for an emotion, a trait, or a small weirdness we usually hide.</p>
-            <p class="small">The idea: you are more beautiful when you are being yourself.</p>
+            <p>With the lights on, the garden is quiet and restrained: fake grass and flowers in neat rows, every LED off, a “beautiful” surface with no life in it. In the dark, a photoresistor lights LEDs of different colors inside the flowers, each one an emotion, a personality trait, or a little “weirdness” that usually stays hidden.</p>
+            <p class="small">The idea: you are prettier when you’re being yourself. Not the perfect shell we show under bright lights, but the colorful, honest self of our comfort zones.</p>
             <div class="meta">
               <span class="chip">Arduino UNO</span>
               <span class="chip">Photoresistor</span>
               <span class="chip">LEDs</span>
-              <span class="chip">Fabric, cardboard, fence</span>
+              <span class="chip">Fake flowers and grass</span>
+              <span class="chip">Fabric, fence, cardboard</span>
             </div>
             <span class="folio">p. 06</span>
           </section>
           <section class="page right">
-            <div class="garden" id="garden">
-              <span class="sensor" id="sensor">light sensor: 812</span>
-              <button class="garden-switch" id="gardenSwitch" type="button">Turn off the lights</button>
-              <div class="fence" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-              <span class="flower" style="left:14%;height:34%;--petal:#F6C9D8;--led:#FF6FA8"></span>
-              <span class="flower" style="left:26%;height:44%;--petal:#FFF1B8;--led:#FFD23F"></span>
-              <span class="flower" style="left:38%;height:30%;--petal:#D9CCF5;--led:#9B7BFF"></span>
-              <span class="flower" style="left:50%;height:48%;--petal:#CDE8F8;--led:#4FC3FF"></span>
-              <span class="flower" style="left:62%;height:36%;--petal:#FFD8C2;--led:#FF8A3D"></span>
-              <span class="flower" style="left:74%;height:42%;--petal:#CFF0D9;--led:#4BE38A"></span>
-              <span class="flower" style="left:86%;height:32%;--petal:#F8D0F0;--led:#F55BE0"></span>
-            </div>
-            <p class="small">Try it: this is a sketch of how the piece behaves. The real garden uses an Arduino reading a photoresistor; below a light threshold, it turns the LEDs on.</p>
+            <figure class="garden-pair">
+              <div class="garden-shot">
+                <img src="images/garden-day.jpg" alt="Let You Be You in a lit room: silk peonies, roses and paper butterflies on a cloud of cotton, every LED off">
+                <span class="sensor">light sensor: 812 · LEDs off</span>
+              </div>
+              <div class="garden-shot dark">
+                <img src="images/garden-night.jpg" alt="The same garden in the dark: red, yellow, blue and green LEDs glowing inside the flowers and the cotton">
+                <span class="sensor">light sensor: 64 · LEDs on</span>
+              </div>
+            </figure>
+            <p class="small">The real garden, in a lit room and in the dark. An Arduino reads a photoresistor; below a light threshold, it turns the LEDs on.</p>
             <span class="folio">p. 07</span>
           </section>
         </div>
@@ -669,12 +722,17 @@ button { font: inherit; color: inherit; }
               <span class="chip">WebGL</span>
               <span class="chip">ml5.js</span>
             </div>
-            <a class="link-out" href="https://drive.google.com/file/d/128jWcAQuLXYALIiT3Zn5wc9L3KBr6rTS/view?usp=drivesdk" target="_blank" rel="noopener">Watch the reel ↗</a>
+            <a class="link-out" href="https://drive.google.com/file/d/128jWcAQuLXYALIiT3Zn5wc9L3KBr6rTS/view?usp=drivesdk" target="_blank" rel="noopener">Open in Google Drive ↗</a>
             <span class="folio">p. 08</span>
           </section>
-          <section class="page right">
-            <canvas class="sketch" id="sketch" aria-label="Interactive sketch: dots drift toward your cursor"></canvas>
-            <p class="small">Move your cursor or finger over the square. The dots follow it, the way my HandPose sketches follow a hand.</p>
+          <section class="page right mid">
+            <figure class="reel" id="reel">
+              <a class="reel-link" href="https://drive.google.com/file/d/128jWcAQuLXYALIiT3Zn5wc9L3KBr6rTS/view?usp=drivesdk" target="_blank" rel="noopener">
+                <svg viewBox="0 0 52 52" width="52" height="52" aria-hidden="true"><circle cx="26" cy="26" r="26" fill="currentColor" opacity=".16"/><path d="M21 17l14 9-14 9z" fill="currentColor"/></svg>
+                Watch the reel ↗
+              </a>
+            </figure>
+            <p class="small">Press play to watch the reel right here on the page.</p>
             <span class="folio">p. 09</span>
           </section>
         </div>
@@ -684,19 +742,19 @@ button { font: inherit; color: inherit; }
           <section class="page left">
             <p class="eyebrow">Off the screen</p>
             <p class="big-claim">I have been dancing for most of my life.</p>
-            <p>Hip hop and K-pop crews, school dance academies, and stages from Queens to Hunan. Dance is also where my work is going: I want to build tools that make rehearsal and performance work better.</p>
+            <p>Dance has taught me a lot. It is where I met some of my closest friends, and team competitions taught me how to work with all kinds of people toward one performance. I am truly grateful for everything dance has given me.</p>
             <p class="small">Also: ten years of piano.</p>
             <span class="folio">p. 10</span>
           </section>
           <section class="page right">
             <p class="eyebrow">Selected results</p>
             <ul class="awards">
-              <li><time>2025</time><div>MegaCrew Finalist<span class="where">Hip Hop International (HHI) USA Championship, Los Angeles</span></div></li>
-              <li><time>2025</time><div>1st Place<span class="where">Dance Smash, Hunan, China</span></div></li>
-              <li><time>2025</time><div>Gold Medal<span class="where">Spotlight Teenage, Hunan, China</span></div></li>
-              <li><time>2023</time><div>1st Place<span class="where">Breakout Dance Competition, Sicklerville, NJ</span></div></li>
-              <li><time>2023</time><div>2nd Place and $3,000 prize<span class="where">KBTV K-Pop Dance Contest, Ridgefield Park, NJ</span></div></li>
-              <li><time>2021</time><div>1st Place<span class="where">Global Talent Show, Lincoln Center, New York</span></div></li>
+              <li><time datetime="2025-11">Nov 2025</time><div>1st Place<span class="where">Illusion Dance Competition, Stony Brook University, Long Island, NY</span></div></li>
+              <li><time datetime="2025-08">Aug 2025</time><div>Gold Medal<span class="where">Spotlight Teenage (聚光少年), Hunan, China</span></div></li>
+              <li><time datetime="2025-07">Jul 2025</time><div>1st Place<span class="where">Dance Smash (舞蹈风暴), Hunan, China</span></div></li>
+              <li><time datetime="2025-04">Apr 2025</time><div>MegaCrew Finalist<span class="where">Hip Hop International (HHI) USA Championship, Los Angeles</span></div></li>
+              <li><time datetime="2023-10">Oct 2023</time><div>2nd Place and $3,000 prize<span class="where">KBTV K-Pop Dance Contest, Ridgefield Park, NJ</span></div></li>
+              <li><time datetime="2023-05">May 2023</time><div>1st Place<span class="where">Breakout Dance Competition, Sicklerville, NJ</span></div></li>
             </ul>
             <span class="folio">p. 11</span>
           </section>
@@ -708,9 +766,9 @@ button { font: inherit; color: inherit; }
             <h2>[*] Résumé</h2>
             <div class="cv">
               <div class="cv-item"><b>NYU Tandon School of Engineering</b><span>B.S. Integrated Design &amp; Media · 2026 to May 2028</span></div>
-              <div class="cv-item"><b>Pratt Institute</b><span>Art + Technology · 2024 to 2025 · President's List, three semesters</span></div>
-              <div class="cv-item"><b>Junior UX Designer Intern, Xtraspots</b><span>User research, personas, journey maps, usability testing · 2022 to 2024</span></div>
-              <div class="cv-item"><b>Teaching Assistant &amp; Interpreter, KTD</b><span>Course materials and English–Mandarin interpreting · 2019 to now</span></div>
+              <div class="cv-item"><b>Pratt Institute</b><span>Art + Technology · 2024 to 2026 · President's List, four semesters</span></div>
+              <div class="cv-item"><b>UX Design Intern, Xtraspots</b><span>User research, personas, journey maps, usability testing · 2022 to 2024</span></div>
+              <div class="cv-item"><b>Teaching Assistant &amp; Interpreter, KTD</b><span>Course materials and English–Mandarin interpreting · 2019 to 2024</span></div>
             </div>
             <a class="link-out" href="Zixuan_Shao_Resume.pdf" download>Download the full résumé (PDF)</a>
             <span class="folio">p. 12</span>
@@ -720,7 +778,6 @@ button { font: inherit; color: inherit; }
             <p>I'm looking for internships in UX and product design, creative technology, and interactive media.</p>
             <dl class="contact-list">
               <div><dt>School email</dt><dd><a href="mailto:zs2938@nyu.edu">zs2938@nyu.edu</a></dd></div>
-              <div><dt>Personal email</dt><dd><a href="mailto:zizi.zixuan.shao@gmail.com">zizi.zixuan.shao@gmail.com</a></dd></div>
               <div><dt>Based in</dt><dd>Brooklyn, New York</dd></div>
             </dl>
             <p class="signoff">thanks for reading!</p>
@@ -735,6 +792,7 @@ button { font: inherit; color: inherit; }
       <button class="arrow" id="prev" aria-label="Previous page">
         <svg viewBox="0 0 64 12" aria-hidden="true"><path d="M63 6H2M7 1 1.5 6 7 11" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>
       </button>
+      <button class="close-book" id="close" type="button">Close the book</button>
       <button class="arrow" id="next" aria-label="Next page">
         <svg viewBox="0 0 64 12" aria-hidden="true"><path d="M1 6h61M57 1l5.5 5L57 11" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>
       </button>
@@ -748,6 +806,7 @@ button { font: inherit; color: inherit; }
   const spread = document.getElementById('spread');
   const sheets = [...spread.querySelectorAll('.sheet')];
   const tabs = [...document.querySelectorAll('.tab')];
+  const toc = [...document.querySelectorAll('.toc button')];
   const prev = document.getElementById('prev');
   const next = document.getElementById('next');
   // which bookmark each spread belongs to
@@ -755,8 +814,47 @@ button { font: inherit; color: inherit; }
   let index = 0;
   let open = false;
 
+  // Creative coding reel: Google Drive's player loads the first time its page is open,
+  // and reloads (which stops the video) once that page is turned away after being played.
+  const reel = document.getElementById('reel');
+  const REEL = reel.querySelector('.reel-link').href.replace(/\/view.*$/, '/preview');
+  let reelFrame = null, reelUsed = false, reelBlocked = false;
+  const reelFit = new ResizeObserver(() => {
+    const w = reel.clientWidth, base = Math.max(w, 544);   // 544 × 9/16 ≥ the player's 300px
+    if (!w) return;
+    reel.style.setProperty('--reel-w', base + 'px');
+    reel.style.setProperty('--reel-h', base * 9 / 16 + 'px');
+    reel.style.setProperty('--reel-k', w / base);
+  });
+  reelFit.observe(reel);
+  function syncReel() {
+    const here = open && reel.closest('.sheet').classList.contains('is-current');
+    if (here && !reelFrame && !reelBlocked) {
+      reelFrame = document.createElement('iframe');
+      reelFrame.title = 'Creative Coding Reel';
+      reelFrame.allow = 'autoplay; fullscreen';
+      reelFrame.allowFullscreen = true;
+      reelFrame.src = REEL;
+      reel.appendChild(reelFrame);
+    } else if (!here && reelFrame && reelUsed) {
+      reelFrame.src = REEL;
+      reelUsed = false;
+    }
+  }
+  // clicking into the player moves focus into its frame
+  addEventListener('blur', () => setTimeout(() => { if (reelFrame && document.activeElement === reelFrame) reelUsed = true; }));
+  // where a content policy blocks the player, the link card underneath stays
+  document.addEventListener('securitypolicyviolation', e => {
+    if (reelFrame && e.disposition === 'enforce' && /drive\.google\.com/.test(e.blockedURI)) {
+      reelFrame.remove(); reelFrame = null; reelBlocked = true;
+      reel.nextElementSibling.textContent = 'The reel opens in Google Drive.';
+    }
+  });
+
   function show(i, dir) {
-    index = Math.max(0, Math.min(sheets.length - 1, i));
+    i = Math.max(0, Math.min(sheets.length - 1, i));
+    if (dir && open && i !== index && canCurl()) return flipTo(i, dir > 0 ? 1 : -1);
+    index = i;
     if (dir && open) {
       spread.style.setProperty('--turn-dir', dir > 0 ? '-10px' : '10px');
       spread.classList.remove('turning'); void spread.offsetWidth; spread.classList.add('turning');
@@ -767,24 +865,301 @@ button { font: inherit; color: inherit; }
     sheets.forEach((s, n) => s.classList.toggle('is-current', n === index));
     const key = section[sheets[index].dataset.key];
     tabs.forEach(t => t.setAttribute('aria-current', String(t.dataset.go === key)));
+    toc.forEach(b => b.setAttribute('aria-current', String(b.dataset.go === sheets[index].dataset.key)));
     prev.disabled = index === 0;
     next.disabled = index === sheets.length - 1;
     spread.querySelectorAll('.page').forEach(p => p.scrollTop = 0);
-  }
-  function openBook(i) {
-    if (!open) { open = true; desk.classList.add('is-open'); show(i ?? 0); }
-    else if (i !== undefined && i !== index) show(i, i > index ? 1 : -1);
+    syncReel();
   }
 
-  document.getElementById('cover').addEventListener('click', () => openBook(0));
+  // ---- page curl, like a paper book: drag a page corner, tap the page edge, or use the arrows ----
+  // The turning page is split along a crease (the perpendicular bisector between where its corner
+  // started and where it is now). The part on the spine side stays flat; the rest is folded over,
+  // showing the page printed on its back.
+  const book = document.getElementById('book');
+  const wide = matchMedia('(min-width: 861px)');
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const canCurl = () => wide.matches && !still.matches;
+
+  // size: in a big window the whole stage is scaled up (never down, at most 1.2×), as long as it fits
+  const stage = document.querySelector('.stage');
+  const arrowRow = document.querySelector('.arrows');
+  let bookZoom = 1;
+  function fitBook() {
+    bookZoom = 1;
+    if (wide.matches) {
+      const w = book.offsetWidth + 2 * 56;                                    // room for the bookmark tabs
+      const h = book.offsetHeight + 18 + arrowRow.offsetHeight + 2 * 24;
+      bookZoom = Math.max(1, Math.min(1.2, stage.clientWidth / w, stage.clientHeight / h));
+    }
+    document.documentElement.style.setProperty('--book-zoom', bookZoom);
+  }
+  fitBook();
+  addEventListener('resize', fitBook);
+  const INTERACTIVE = 'a, button, input, select, textarea, label';
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
+  const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  const easeOut = t => 1 - Math.pow(1 - t, 3);
+  let curl = null;   // the page being turned
+  let grab = null;   // a drag in progress
+
+  function boxIn(el) {   // an element's box in the book's own coordinates (before the stage is scaled)
+    const b = book.getBoundingClientRect(), r = el.getBoundingClientRect(), k = bookZoom;
+    return { x: (r.left - b.left) / k, y: (r.top - b.top) / k, w: r.width / k, h: r.height / k };
+  }
+  function div(cls, parent) {
+    const el = document.createElement('div');
+    el.className = cls;
+    parent.appendChild(el);
+    return el;
+  }
+  function copyPage(page, w, h, parent) {
+    const c = page.cloneNode(true);
+    c.removeAttribute('id');
+    c.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+    c.querySelectorAll('iframe').forEach(f => f.remove());   // a copy shows the reel's link card, not a second player
+    Object.assign(c.style, { position: 'absolute', left: 0, top: 0, width: w + 'px', height: h + 'px', margin: 0 });
+    parent.appendChild(c);
+    c.scrollTop = page.scrollTop;
+    return c;
+  }
+  // keep the part of a polygon where f(point) >= 0
+  function clipPoly(pts, f) {
+    const out = [];
+    pts.forEach((a, n) => {
+      const b = pts[(n + 1) % pts.length], fa = f(a), fb = f(b);
+      if (fa >= 0) out.push(a);
+      if ((fa >= 0) !== (fb >= 0)) { const t = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+    });
+    return out;
+  }
+  const polygon = (pts, ox, oy) => pts.length < 3 ? 'polygon(0 0, 0 0, 0 0)'
+    : 'polygon(' + pts.map(q => (q[0] - ox).toFixed(2) + 'px ' + (q[1] - oy).toFixed(2) + 'px').join(', ') + ')';
+  const strip = (el, origin, along, across, len) =>   // a shadow band starting at the crease
+    el.style.transform = `matrix(${across[0]},${across[1]},${along[0]},${along[1]},${origin[0] - along[0] * len / 2},${origin[1] - along[1] * len / 2})`;
+
+  function startCurl(to, d, corner) {
+    const here = sheets[index], there = sheets[to];
+    const L = here.querySelector('.page.left'), R = here.querySelector('.page.right');
+    const l = boxIn(L), r = boxIn(R), W = r.w, H = r.h;
+    const leaf = d > 0 ? r : l, opp = d > 0 ? l : r;
+    const cy = corner === 'top' ? leaf.y : leaf.y + H;
+    const c = {
+      to, d, corner, W, H, leaf, opp, sx: r.x, dx: 0, dy: 0, raf: 0, mode: 'peek', undoing: false,
+      C0: [d > 0 ? r.x + W : l.x, cy],                    // the corner, at rest
+      A: [r.x, cy], A2: [r.x, corner === 'top' ? leaf.y + H : leaf.y], D: Math.hypot(W, H),
+      len: 2 * (W + H)
+    };
+    c.layer = div('curl', book);
+    c.layer.setAttribute('aria-hidden', 'true');
+    // what the turning page uncovers
+    c.under = div('curl-part', c.layer);
+    Object.assign(c.under.style, { left: leaf.x + 'px', top: leaf.y + 'px', width: W + 'px', height: H + 'px' });
+    copyPage(there.querySelector(d > 0 ? '.page.right' : '.page.left'), W, H, c.under);
+    c.cast = div('curl-strip curl-cast', c.under);
+    // the turning page: its flat part, then its folded-over back
+    c.front = copyPage(d > 0 ? R : L, W, H, c.layer);
+    Object.assign(c.front.style, { left: leaf.x + 'px', top: leaf.y + 'px' });
+    c.lift = div('curl-lift', c.layer);
+    c.back = div('curl-part curl-back', c.lift);
+    Object.assign(c.back.style, { left: 0, top: 0, width: W + 'px', height: H + 'px' });
+    copyPage(there.querySelector(d > 0 ? '.page.left' : '.page.right'), W, H, c.back);
+    c.crease = div('curl-strip curl-crease', c.back);
+    Object.assign(c.cast.style, { width: W * .14 + 'px', height: c.len + 'px' });
+    Object.assign(c.crease.style, { width: W * .22 + 'px', height: c.len + 'px' });
+    drawCurl(c);
+    return c;
+  }
+
+  function drawCurl(c) {
+    const { C0, W, H, leaf, opp, sx, d } = c;
+    // the corner lifts off the page a little as it travels, so the crease runs on a slant
+    const p = Math.min(1, Math.max(0, -d * c.dx / (2 * W)));
+    const rise = Math.sin(Math.PI * p) * H * .05 * (c.corner === 'top' ? 1 : -1);
+    let P = [C0[0] + c.dx, C0[1] + c.dy + rise];
+    // the page is bound at the spine, so its corner can only reach so far
+    for (const [pin, max] of [[c.A, W], [c.A2, c.D]]) {
+      const v = sub(P, pin), l = Math.hypot(v[0], v[1]);
+      if (l > max) P = [pin[0] + v[0] * max / l, pin[1] + v[1] * max / l];
+    }
+    const v = sub(P, C0), dist = Math.hypot(v[0], v[1]);
+    if (dist < .5) {
+      c.front.style.clipPath = 'none';
+      c.lift.style.visibility = 'hidden';
+      c.cast.style.opacity = 0;
+      return;
+    }
+    const n = [v[0] / dist, v[1] / dist], M = [(P[0] + C0[0]) / 2, (P[1] + C0[1]) / 2];
+    const side = X => dot(sub(X, M), n);            // < 0: on the corner's side of the crease, folded over
+    const mirror = X => [2 * sx - X[0], X[1]];      // across the spine
+    const rect = [[leaf.x, leaf.y], [leaf.x + W, leaf.y], [leaf.x + W, leaf.y + H], [leaf.x, leaf.y + H]];
+    c.front.style.clipPath = polygon(clipPoly(rect, side), leaf.x, leaf.y);
+    c.back.style.clipPath = polygon(clipPoly(rect, X => -side(X)).map(mirror), opp.x, opp.y);
+    // the back page sits where it will lie once turned, mirrored across the spine, then folded across the crease
+    const o = mirror([opp.x, opp.y]), k = 2 * side(o);
+    c.back.style.transform = `matrix(${2 * n[0] * n[0] - 1},${2 * n[0] * n[1]},${-2 * n[0] * n[1]},${1 - 2 * n[1] * n[1]},${o[0] - k * n[0]},${o[1] - k * n[1]})`;
+    // shadows: deepest mid-turn
+    const s = Math.sin(Math.PI * Math.min(1, dist / (2 * W)));
+    c.lift.style.visibility = 'visible';
+    c.lift.style.filter = s > .02 ? `drop-shadow(0 0 ${(12 * s).toFixed(1)}px rgba(22, 38, 59, ${(.28 * s).toFixed(3)}))` : 'none';
+    strip(c.cast, sub(M, [leaf.x, leaf.y]), [-n[1], n[0]], [-n[0], -n[1]], c.len);
+    c.cast.style.opacity = s;
+    const m = sub(mirror(M), [opp.x, opp.y]);
+    strip(c.crease, m, [-n[1], -n[0]], [n[0], -n[1]], c.len);
+    c.crease.style.opacity = s;
+  }
+
+  function glide(c, dxTo, ease, done) {
+    cancelAnimationFrame(c.raf);
+    const dx0 = c.dx, dy0 = c.dy, t0 = performance.now();
+    const ms = Math.max(180, 760 * Math.abs(dxTo - dx0) / (2 * c.W));
+    const step = now => {
+      const t = Math.min(1, (now - t0) / ms), e = ease(t);
+      c.dx = dx0 + (dxTo - dx0) * e;
+      c.dy = dy0 * (1 - e);
+      drawCurl(c);
+      if (t < 1) c.raf = requestAnimationFrame(step);
+      else if (done) done();
+    };
+    c.raf = requestAnimationFrame(step);
+  }
+  function dropCurl(c) {
+    cancelAnimationFrame(c.raf);
+    c.layer.remove();
+    if (curl === c) curl = null;
+    book.classList.remove('curl-drag');
+  }
+  function finishCurl(c, ease = easeInOut) {
+    c.mode = 'auto'; c.undoing = false;
+    c.layer.style.pointerEvents = 'auto';   // nothing underneath is clickable mid-turn
+    glide(c, -c.d * 2 * c.W, ease, () => { index = c.to; swap(); dropCurl(c); });
+  }
+  function undoCurl(c) {
+    c.mode = 'auto'; c.undoing = true;
+    glide(c, 0, easeOut, () => dropCurl(c));
+  }
+  const peekDx = c => -c.d * Math.min(56, c.W * .13);
+  const settling = c => c.mode === 'peek' || c.undoing;
+
+  function flipTo(i, d) {
+    if (curl && settling(curl) && curl.d === d && curl.to === i) return finishCurl(curl);
+    if (curl) {
+      if (!settling(curl)) return;   // a page is already turning
+      dropCurl(curl);
+    }
+    curl = startCurl(i, d, 'bottom');
+    finishCurl(curl);
+  }
+
+  // which page edge, if any, the pointer is on
+  function edgeAt(e) {
+    if (!open || !canCurl() || e.target.closest(INTERACTIVE)) return null;
+    const here = sheets[index];
+    const r = here.querySelector('.page.right').getBoundingClientRect();
+    const l = here.querySelector('.page.left').getBoundingClientRect();
+    if (e.clientY < r.top || e.clientY > r.bottom) return null;
+    const zone = Math.max(48, r.width * .16);
+    const corner = e.clientY < r.top + r.height / 2 ? 'top' : 'bottom';
+    if (index < sheets.length - 1 && e.clientX > r.right - zone && e.clientX < r.right + 10) return { d: 1, corner };
+    if (index > 0 && e.clientX < l.left + zone && e.clientX > l.left - 10) return { d: -1, corner };
+    return null;
+  }
+  book.addEventListener('pointermove', e => {
+    if (grab) return dragTo(e);
+    if (e.pointerType !== 'mouse') return;
+    const at = edgeAt(e);
+    book.classList.toggle('curl-edge', !!at);
+    if (at && !curl) { curl = startCurl(index + at.d, at.d, at.corner); glide(curl, peekDx(curl), easeOut); }
+    else if (at && curl && curl.undoing && curl.d === at.d) { curl.mode = 'peek'; curl.undoing = false; glide(curl, peekDx(curl), easeOut); }
+    else if (!at && curl && curl.mode === 'peek') undoCurl(curl);
+  });
+  book.addEventListener('pointerleave', () => {
+    book.classList.remove('curl-edge');
+    if (!grab && curl && curl.mode === 'peek') undoCurl(curl);
+  });
+  book.addEventListener('pointerdown', e => {
+    if (grab || e.button !== 0) return;
+    const at = edgeAt(e);
+    if (!at) return;
+    if (curl && !(settling(curl) && curl.d === at.d)) return;
+    if (!curl) curl = startCurl(index + at.d, at.d, at.corner);
+    cancelAnimationFrame(curl.raf);
+    curl.mode = 'drag'; curl.undoing = false;
+    grab = { c: curl, x0: e.clientX, y0: e.clientY, dx0: curl.dx, dy0: curl.dy, moved: false, lastX: e.clientX, lastT: e.timeStamp, vx: 0 };
+    book.setPointerCapture(e.pointerId);
+    book.classList.add('curl-drag');
+    e.preventDefault();   // no text selection while dragging the page
+  });
+  function dragTo(e) {
+    const g = grab, c = g.c, mx = (e.clientX - g.x0) / bookZoom, my = (e.clientY - g.y0) / bookZoom;
+    if (!g.moved && Math.hypot(mx, my) < 5) return;
+    g.moved = true;
+    const dx = g.dx0 + mx;
+    c.dx = c.d > 0 ? Math.min(0, Math.max(-2 * c.W, dx)) : Math.max(0, Math.min(2 * c.W, dx));
+    c.dy = g.dy0 + my * .45;   // the page is stiff: it follows up-and-down movement only partly
+    const dt = e.timeStamp - g.lastT;
+    if (dt > 0) { g.vx = .7 * g.vx + .3 * (e.clientX - g.lastX) / dt; g.lastX = e.clientX; g.lastT = e.timeStamp; }
+    drawCurl(c);
+  }
+  function letGo(cancelled) {
+    if (!grab) return;
+    const g = grab, c = g.c;
+    grab = null;
+    book.classList.remove('curl-drag');
+    const p = -c.d * c.dx / (2 * c.W), fling = -c.d * g.vx;   // fling > 0: moving toward the turn
+    if (!cancelled && (!g.moved || fling > .35 || (p > .4 && fling > -.2))) finishCurl(c, g.moved ? easeOut : easeInOut);
+    else undoCurl(c);
+  }
+  book.addEventListener('pointerup', () => letGo(false));
+  book.addEventListener('pointercancel', () => letGo(true));
+  addEventListener('resize', () => { if (curl) { grab = null; dropCurl(curl); } });
+  const cover = document.getElementById('cover');
+  const coverBack = cover.querySelector('.cover-back');
+  let closeTimer;
+  // the inside of the cover carries the left page, so the page turns with the cover as it swings
+  function dressCover() {
+    const L = sheets[index].querySelector('.page.left'), r = boxIn(L);
+    coverBack.replaceChildren();
+    Object.assign(copyPage(L, r.w, r.h, coverBack).style, { left: r.x + 'px', top: r.y + 'px' });
+  }
+  function openBook(i) {
+    if (!open) {
+      clearTimeout(closeTimer);
+      desk.classList.remove('closing');
+      open = true; desk.classList.add('is-open'); show(i ?? 0);
+      dressCover();
+    }
+    else if (i !== undefined && i !== index) show(i, i > index ? 1 : -1);
+  }
+  // back to the way the page first loads: cover shut, first spread waiting underneath
+  function closeBook() {
+    if (!open) return;
+    open = false;
+    if (curl) { grab = null; dropCurl(curl); }
+    dressCover();
+    desk.classList.add('closing');
+    desk.classList.remove('is-open');
+    syncReel();
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    clearTimeout(closeTimer);
+    closeTimer = setTimeout(() => { desk.classList.remove('closing'); show(0); }, 1150);   // once the cover is shut
+    cover.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  cover.addEventListener('click', () => openBook(0));
+  document.getElementById('close').addEventListener('click', closeBook);
   tabs.forEach(t => t.addEventListener('click', () => {
     openBook(sheets.findIndex(s => s.dataset.key === t.dataset.go));
   }));
+  toc.forEach(b => b.addEventListener('click', () => openBook(sheets.findIndex(s => s.dataset.key === b.dataset.go))));
   prev.addEventListener('click', () => show(index - 1, -1));
   next.addEventListener('click', () => show(index + 1, 1));
   document.addEventListener('keydown', e => {
     if (e.key === 'ArrowRight') open ? show(index + 1, 1) : openBook(0);
     if (e.key === 'ArrowLeft' && open) show(index - 1, -1);
+    if (e.key === 'Escape') closeBook();
   });
   show(0);
   // deep link: index.html#contact opens straight to that spread
@@ -794,63 +1169,6 @@ button { font: inherit; color: inherit; }
     openBook(start);
     setTimeout(() => desk.classList.remove('instant'), 50);
   }
-
-  // Let You Be You: lights switch with a fake photoresistor reading
-  const garden = document.getElementById('garden');
-  const sensor = document.getElementById('sensor');
-  const sw = document.getElementById('gardenSwitch');
-  sw.addEventListener('click', () => {
-    const dark = garden.classList.toggle('dark');
-    sw.textContent = dark ? 'Turn the lights on' : 'Turn off the lights';
-    sensor.textContent = 'light sensor: ' + (dark ? 64 : 812);
-  });
-
-  // Creative coding: dots that drift toward the pointer
-  const cv = document.getElementById('sketch');
-  const ctx = cv.getContext('2d');
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const colors = ['#7FB8E6', '#9AA8EE', '#7FD3CF', '#B8D8F1', '#1D2B3F'];
-  let W, H, dots = [], target = null;
-  function size() {
-    const r = cv.getBoundingClientRect();
-    if (!r.width) return;
-    const dpr = devicePixelRatio || 1;
-    W = r.width; H = r.height;
-    cv.width = W * dpr; cv.height = H * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (!dots.length) dots = Array.from({ length: 140 }, (_, n) => ({
-      x: Math.random() * W, y: Math.random() * H, vx: 0, vy: 0,
-      r: 1.5 + Math.random() * 3.5, c: colors[n % colors.length], a: Math.random() * 6.28
-    }));
-  }
-  function point(e) {
-    const r = cv.getBoundingClientRect();
-    target = { x: e.clientX - r.left, y: e.clientY - r.top };
-  }
-  cv.addEventListener('pointermove', point);
-  cv.addEventListener('pointerdown', point);
-  cv.addEventListener('pointerleave', () => target = null);
-  function frame(t) {
-    if (cv.offsetParent && W) {
-      ctx.clearRect(0, 0, W, H);
-      for (const d of dots) {
-        d.a += 0.01;
-        const tx = target ? target.x : W / 2 + Math.cos(d.a + d.r) * W * 0.3;
-        const ty = target ? target.y : H / 2 + Math.sin(d.a * 1.3 + d.r) * H * 0.3;
-        d.vx = (d.vx + (tx - d.x) * 0.0016 * d.r) * 0.94;
-        d.vy = (d.vy + (ty - d.y) * 0.0016 * d.r) * 0.94;
-        d.x += d.vx + Math.cos(d.a * 3) * 0.3;
-        d.y += d.vy + Math.sin(d.a * 3) * 0.3;
-        ctx.fillStyle = d.c;
-        ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, 6.283); ctx.fill();
-      }
-    } else size();
-    if (!reduce) requestAnimationFrame(frame);
-  }
-  addEventListener('resize', size);
-  requestAnimationFrame(frame);
-  // draw once when the page with the sketch appears
-  new MutationObserver(() => { size(); if (reduce) frame(); }).observe(spread, { subtree: true, attributes: true, attributeFilter: ['class'] });
 })();
 </script>
 <!-- site-head --></body>
