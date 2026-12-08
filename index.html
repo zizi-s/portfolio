@@ -155,9 +155,12 @@ button { font: inherit; color: inherit; }
   gap: 18px;
   /* a big window gets a bigger book: the script sets this (1 to 1.2) so book, tabs and arrows grow as one */
   scale: var(--book-zoom, 1);
+  /* scaled up, the stage's empty edges reach over the name column: only the book and arrows take clicks */
+  pointer-events: none;
 }
 .book {
   position: relative;
+  pointer-events: auto;
   width: calc(var(--page-w) * 2);
   height: var(--page-h);
   perspective: 2200px;
